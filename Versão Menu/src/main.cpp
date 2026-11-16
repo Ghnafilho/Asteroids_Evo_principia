@@ -8,6 +8,8 @@
 #include <thread>
 #include <format>
 #include <climits>
+#include <cstdlib>
+#include <cstdio>
 #include "raylib.h"
 #define RAYGUI_IMPLEMENTATION
 #include "raygui.h"
@@ -50,7 +52,6 @@ struct ModeInfo {
     string save_file;
     string log_file;
     int genocide_interval;      // run a genocide every N generations
-    bool random_genocide;       // true: genocidio() (random individuals), false: genocidio1() (random parents + crossover)
 };
 
 const ModeInfo MODES[] = {
@@ -67,7 +68,6 @@ const ModeInfo MODES[] = {
         "population_cantos.txt",
         "log_cantos.txt",
         60,
-        true
     },
     {
         GameMode::OwnGoal,
@@ -82,7 +82,6 @@ const ModeInfo MODES[] = {
         "population_meta_propria.txt",
         "log_meta_propria.txt",
         100,
-        false
     }
 };
 const int MODE_COUNT = sizeof(MODES) / sizeof(MODES[0]);
@@ -124,6 +123,16 @@ int main() {
     bool show_features = true;
     int next_bot_count = bot_count;
     int next_asteroid_count = asteroid_count;
+    float next_gen_duration = DEFAULT_GEN_DURATION;
+
+    // Campos de entrada numerica do menu de pausa
+    char duration_input[16] = "1000";
+    char bots_input[16] = "10";
+    char asteroids_input[16] = "10";
+
+    bool duration_editing = false;
+    bool bots_editing = false;
+    bool asteroids_editing = false;
     Fitness_graph avg_graph = Fitness_graph(10,130,300,100);
     Fitness_graph best_graph = Fitness_graph(10,240,300,100,"BEST GEN FITNESS");
     ofstream logfile;
@@ -179,6 +188,15 @@ int main() {
         }
         next_bot_count = bot_count;
         next_asteroid_count = asteroid_count;
+        next_gen_duration = gen_duration;
+
+        snprintf(duration_input, sizeof(duration_input), "%.0f", next_gen_duration);
+        snprintf(bots_input, sizeof(bots_input), "%d", next_bot_count);
+        snprintf(asteroids_input, sizeof(asteroids_input), "%d", next_asteroid_count);
+
+        duration_editing = false;
+        bots_editing = false;
+        asteroids_editing = false;
         paused = false;
 
         avg_graph = Fitness_graph(10,130,300,100);
@@ -215,10 +233,6 @@ int main() {
     // controls shared by the training and interactive screens
     auto draw_controls = [&](){
         if(show_features){
-            float slider_asteroid_count = next_asteroid_count;
-            GuiSliderBar({710, 20, 200, 20 }, "Asteroid Count", TextFormat("%.0f", slider_asteroid_count), &slider_asteroid_count, 1, 20);
-            next_asteroid_count = int(slider_asteroid_count);
-
             if (GuiButton({940, 20, 120, 30 }, "Toggle Graphics")) draw_graphics = !draw_graphics;
             if (GuiButton({1080, 20, 100, 30 }, "Toggle Debug")) draw_debug = !draw_debug;
             if (GuiButton({1190, 20, 100, 30 }, "Toggle Player")) player_active = !player_active;
@@ -226,10 +240,170 @@ int main() {
                 SetTargetFPS(capped_fps ? 0 : 60);
                 capped_fps = !capped_fps;
             }
-            if (GuiButton({1425, 20, 50, 30 }, "Pause")) paused = !paused;
+            if (GuiButton({1425, 20, 50, 30 }, "Pause")) {
+                paused = !paused;
+                if (paused) {
+                    snprintf(duration_input, sizeof(duration_input), "%.0f", next_gen_duration);
+                    snprintf(bots_input, sizeof(bots_input), "%d", next_bot_count);
+                    snprintf(asteroids_input, sizeof(asteroids_input), "%d", next_asteroid_count);
+                    duration_editing = false;
+                    bots_editing = false;
+                    asteroids_editing = false;
+                }
+            }
         }
         if (GuiButton({1480, 20, 60, 30 }, "Features")) show_features = !show_features;
         if (GuiButton({1545, 20, 50, 30 }, "Menu")) back_to_menu = true;
+    };
+
+    auto draw_pause_menu = [&]() {
+        // Fundo escurecido
+        DrawRectangle(0, 0, worldWidth, worldHeight, Fade(BLACK, 0.78f));
+
+        const int panel_w = 680;
+        const int panel_h = 570;
+        const int panel_x = (worldWidth - panel_w) / 2;
+        const int panel_y = (worldHeight - panel_h) / 2;
+
+        // Painel principal
+        DrawRectangle(panel_x, panel_y, panel_w, panel_h,
+                      Color{15, 25, 38, 255});
+        DrawRectangleLinesEx(
+            {(float)panel_x, (float)panel_y,
+             (float)panel_w, (float)panel_h},
+            2.0f, GREEN
+        );
+
+        DrawText("SIMULACAO PAUSADA",
+                 panel_x + 35, panel_y + 25, 30, GREEN);
+        DrawText("CONFIGURACOES DA PROXIMA GERACAO",
+                 panel_x + 35, panel_y + 75, 18, LIGHTGRAY);
+
+        // Campo numerico reutilizavel.
+        // Enter ou clique fora confirma o valor; entradas invalidas
+        // retornam ao ultimo valor valido.
+        auto numeric_field = [&](const char* label,
+                                 char* buffer,
+                                 int buffer_size,
+                                 int& value,
+                                 int min_value,
+                                 int max_value,
+                                 bool& editing,
+                                 int y) {
+            DrawText(label, panel_x + 35, y + 5, 20, RAYWHITE);
+
+            Rectangle field = {
+                (float)panel_x + 390,
+                (float)y - 2,
+                220.0f,
+                38.0f
+            };
+
+            bool clicked_outside = false;
+
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                const bool inside =
+                    CheckCollisionPointRec(GetMousePosition(), field);
+
+                if (inside) {
+                    editing = true;
+                } else if (editing) {
+                    editing = false;
+                    clicked_outside = true;
+                }
+            }
+
+            const bool enter_pressed =
+                GuiTextBox(field, buffer, buffer_size, editing);
+
+            if (enter_pressed) {
+                editing = false;
+            }
+
+            if (enter_pressed || clicked_outside) {
+                char* end = nullptr;
+                const long parsed = strtol(buffer, &end, 10);
+
+                if (end != buffer && *end == '\0') {
+                    value = (int)std::clamp(
+                        parsed,
+                        (long)min_value,
+                        (long)max_value
+                    );
+                }
+
+                // Reescreve o campo com o valor validado.
+                snprintf(buffer, buffer_size, "%d", value);
+            }
+
+            DrawText(TextFormat("%d - %d", min_value, max_value),
+                     (int)field.x + 5, (int)field.y + 42, 12, GRAY);
+        };
+
+        // Duracao da geracao
+        int duration_value = (int)next_gen_duration;
+        numeric_field(
+            "Duracao da geracao",
+            duration_input,
+            sizeof(duration_input),
+            duration_value,
+            250, 3000,
+            duration_editing,
+            panel_y + 130
+        );
+        next_gen_duration = (float)duration_value;
+
+        // Quantidade de naves
+        numeric_field(
+            "Quantidade de naves",
+            bots_input,
+            sizeof(bots_input),
+            next_bot_count,
+            2, 40,
+            bots_editing,
+            panel_y + 215
+        );
+
+        // Quantidade de asteroides
+        numeric_field(
+            "Quantidade de asteroides",
+            asteroids_input,
+            sizeof(asteroids_input),
+            next_asteroid_count,
+            1, 20,
+            asteroids_editing,
+            panel_y + 300
+        );
+
+        DrawLine(panel_x + 35, panel_y + 390,
+                 panel_x + panel_w - 35, panel_y + 390,
+                 Color{55, 75, 90, 255});
+
+        DrawText("PARAMETROS DA GERACAO ATUAL",
+                 panel_x + 35, panel_y + 410, 16, GRAY);
+        DrawText(
+            TextFormat("Naves: %d    Asteroides: %d    Duracao: %.0f",
+                       bot_count, asteroid_count, gen_duration),
+            panel_x + 35, panel_y + 438, 17, RAYWHITE
+        );
+
+        DrawText("As alteracoes serao aplicadas somente na proxima geracao.",
+                 panel_x + 35, panel_y + 470, 14, YELLOW);
+
+        // Botoes
+        if (GuiButton(
+            {(float)panel_x + 35, (float)panel_y + 510, 285, 42},
+            "CONTINUAR"
+        )) {
+            paused = false;
+        }
+
+        if (GuiButton(
+            {(float)panel_x + 350, (float)panel_y + 510, 285, 42},
+            "VOLTAR AO MENU"
+        )) {
+            back_to_menu = true;
+        }
     };
 
     // main loop -------------------------------------------------------------------------------
@@ -352,7 +526,7 @@ int main() {
         }
 
         //on epoch finish:
-        if (all_of(universe.begin(), universe.end(), [&](auto& a) { return a->isFinished(); })){
+        if (!paused && all_of(universe.begin(), universe.end(), [&](auto& a) { return a->isFinished(); })){
 
             //get results from all worlds
             vector<ScoredGenomeList> all_results;
@@ -412,10 +586,11 @@ int main() {
             //use avg to evolve algorithm
             bot_count = next_bot_count;
             asteroid_count = next_asteroid_count;
+            gen_duration = next_gen_duration;
             Evo evo(bot_count, avgScores, GENOME_SIZE);
             Genome next_genomes;
             if(generation % mode_info->genocide_interval == 0){
-                next_genomes = mode_info->random_genocide ? evo.genocidio() : evo.genocidio1();
+                next_genomes = evo.genocidio();
             }
             else{
                 next_genomes = evo.repopulation();
@@ -454,13 +629,11 @@ int main() {
             DrawText(TextFormat("ALIVE: %d", universe[0]->getAlive()), 320, 50, 10, GREEN);
             DrawText(TextFormat("VERSÃO: %s", mode_info->name), 10, 110, 15, YELLOW);
 
-            if(show_features){
-                GuiSliderBar({120, 20, 200, 20 }, "Generation Duration", TextFormat("%.0f", gen_duration), &gen_duration, 250, 3000);
-                float slider_bot_count = next_bot_count;
-                GuiSliderBar({410, 20, 200, 20 }, "Bot Count", TextFormat("%.0f", slider_bot_count), &slider_bot_count, 2, 40);
-                next_bot_count = int(slider_bot_count);
+            if (paused) {
+                draw_pause_menu();
+            } else {
+                draw_controls();
             }
-            draw_controls();
             //----------------------------------------------------------------------------------
         }
         EndDrawing();

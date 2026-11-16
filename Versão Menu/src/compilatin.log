@@ -1,0 +1,42 @@
+g++ -c -MMD -MP -std=c++20 -O3 -I../raylib/include  -o ../build/main.o main.cpp
+main.cpp: In function ‘int main()’:
+main.cpp:598:2: error: expected ‘}’ at end of input
+  598 | }
+      |  ^
+main.cpp:107:12: note: to match this ‘{’
+  107 | int main() {
+      |            ^
+In file included from main.cpp:14:
+../raylib/include/raygui.h: In function ‘void GuiLoadStyle(const char*)’:
+../raylib/include/raygui.h:4325:14: warning: ignoring return value of ‘char* fgets(char*, int, FILE*)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+ 4325 |         fgets(buffer, MAX_LINE_BUFFER_SIZE, rgsFile);
+      |         ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../raylib/include/raygui.h:4392:22: warning: ignoring return value of ‘char* fgets(char*, int, FILE*)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+ 4392 |                 fgets(buffer, MAX_LINE_BUFFER_SIZE, rgsFile);
+      |                 ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../raylib/include/raygui.h:4413:22: warning: ignoring return value of ‘size_t fread(void*, size_t, size_t, FILE*)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+ 4413 |                 fread(fileData, sizeof(unsigned char), fileDataSize, rgsFile);
+      |                 ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../raylib/include/raygui.h: In function ‘char** GuiLoadIcons(const char*, bool)’:
+../raylib/include/raygui.h:4607:14: warning: ignoring return value of ‘size_t fread(void*, size_t, size_t, FILE*)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+ 4607 |         fread(signature, 1, 4, rgiFile);
+      |         ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~
+../raylib/include/raygui.h:4608:14: warning: ignoring return value of ‘size_t fread(void*, size_t, size_t, FILE*)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+ 4608 |         fread(&version, sizeof(short), 1, rgiFile);
+      |         ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../raylib/include/raygui.h:4609:14: warning: ignoring return value of ‘size_t fread(void*, size_t, size_t, FILE*)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+ 4609 |         fread(&reserved, sizeof(short), 1, rgiFile);
+      |         ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../raylib/include/raygui.h:4610:14: warning: ignoring return value of ‘size_t fread(void*, size_t, size_t, FILE*)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+ 4610 |         fread(&iconCount, sizeof(short), 1, rgiFile);
+      |         ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../raylib/include/raygui.h:4611:14: warning: ignoring return value of ‘size_t fread(void*, size_t, size_t, FILE*)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+ 4611 |         fread(&iconSize, sizeof(short), 1, rgiFile);
+      |         ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../raylib/include/raygui.h:4624:26: warning: ignoring return value of ‘size_t fread(void*, size_t, size_t, FILE*)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+ 4624 |                     fread(guiIconsName[i], 1, RAYGUI_ICON_MAX_NAME_LENGTH, rgiFile);
+      |                     ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../raylib/include/raygui.h:4630:18: warning: ignoring return value of ‘size_t fread(void*, size_t, size_t, FILE*)’ declared with attribute ‘warn_unused_result’ [-Wunused-result]
+ 4630 |             fread(guiIconsPtr, sizeof(unsigned int), (int)iconCount*((int)iconSize*(int)iconSize/32), rgiFile);
+      |             ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+make: *** [Makefile:30: ../build/main.o] Erro 1
