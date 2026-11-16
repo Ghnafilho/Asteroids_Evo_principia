@@ -91,13 +91,14 @@ struct SaveInfo {
     bool exists = false;
     int generation = 0;
     int bot_count = 0;
+    int gen_duration = 0;
 };
 
 SaveInfo read_save_info(const string& path){
     SaveInfo info;
     int asteroids;
     Genome genomes;
-    info.exists = Persistence::loadGenomes(path, info.generation, info.bot_count, asteroids, genomes);
+    info.exists = Persistence::loadGenomes(path, info.generation, info.bot_count, info.gen_duration, asteroids, genomes);
     return info;
 }
 
@@ -178,11 +179,12 @@ int main() {
         asteroid_count = DEFAULT_ASTEROID_COUNT;
         generation = 1;
 
-        int saved_generation, saved_bot_count, saved_asteroid_count;
+        int saved_generation, saved_bot_count, saved_gen_duration, saved_asteroid_count;
         Genome loaded_genomes;
-        bool has_save = !start_fresh && Persistence::loadGenomes(info.save_file, saved_generation, saved_bot_count, saved_asteroid_count, loaded_genomes);
+        bool has_save = !start_fresh && Persistence::loadGenomes(info.save_file, saved_generation, saved_bot_count, saved_gen_duration, saved_asteroid_count, loaded_genomes);
         if(has_save){
             generation = saved_generation;
+            gen_duration = saved_gen_duration;
             bot_count = saved_bot_count;
             asteroid_count = saved_asteroid_count;
         }
@@ -496,9 +498,9 @@ int main() {
             if(chosen >= 0) start_simulation(MODES[chosen], start_option == 1);
             if(sandbox_choice >= 0){
                 const ModeInfo& info = MODES[sandbox_choice];
-                int saved_generation, saved_bot_count;
+                int saved_generation, saved_bot_count, saved_gen_duration;
                 Genome genomes;
-                if(Persistence::loadGenomes(info.save_file, saved_generation, saved_bot_count, next_asteroid_count, genomes) && !genomes.empty()){
+                if(Persistence::loadGenomes(info.save_file, saved_generation, saved_bot_count, saved_gen_duration, next_asteroid_count, genomes) && !genomes.empty()){
                     mode_info = &info;
                     current_mode = info.mode;
                     // genomes[0] is the best bot: repopulation and both genocides put it first
@@ -596,7 +598,7 @@ int main() {
                 next_genomes = evo.repopulation();
             }
 
-                Persistence::saveGenomes(mode_info->save_file, generation + 1, bot_count, next_asteroid_count, next_genomes);
+                Persistence::saveGenomes(mode_info->save_file, generation + 1, bot_count,next_gen_duration, next_asteroid_count, next_genomes);
 
             //make new universes
             for(int i = 0; i < WORLD_COUNT; i++) {

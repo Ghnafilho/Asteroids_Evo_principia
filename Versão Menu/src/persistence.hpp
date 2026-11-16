@@ -10,7 +10,7 @@ using Genome = std::vector<std::vector<double>>;
 namespace Persistence {
 
     // salva geração atual + genomas num arquivo texto
-    inline void saveGenomes(const std::string& path, int generation, int bot_count, int asteroid_count, const Genome& genomes) {
+    inline void saveGenomes(const std::string& path, int generation, int bot_count, int gen_duration, int asteroid_count, const Genome& genomes) {
         std::ofstream out(path);
         if (!out) return;
 
@@ -18,6 +18,7 @@ namespace Persistence {
 
         out << generation << "\n";
         out << bot_count << "\n";
+        out << gen_duration <<  "\n";
         out << asteroid_count << "\n";
         out << genomes.size() << "\n";
 
@@ -31,11 +32,11 @@ namespace Persistence {
     }
 
     // tenta carregar; retorna true se conseguiu
-    inline bool loadGenomes(const std::string& path, int& generation, int& bot_count, int& asteroid_count, Genome& genomes) {
+    inline bool loadGenomes(const std::string& path, int& generation, int& bot_count, int& gen_duration, int& asteroid_count, Genome& genomes) {
         std::ifstream in(path);
         if (!in) return false;
 
-        if (!(in >> generation >> bot_count >> asteroid_count)) return false;
+        if (!(in >> generation >> bot_count >> gen_duration >> asteroid_count)) return false;
 
         size_t genome_count;
         if (!(in >> genome_count)) return false;
