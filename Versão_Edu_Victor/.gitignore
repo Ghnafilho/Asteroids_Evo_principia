@@ -1,0 +1,6 @@
+build/
+src/main.exe
+*.txt
+src/main_debug
+src/logs/
+src/*.png
