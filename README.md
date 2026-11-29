@@ -14,13 +14,13 @@ Make sure you have the ``libgl1-mesa-dev`` package installed. If you don't, inst
 ## How it works
 
 ### Robots
-Robots piloting spaceships must learn to dodge asteroids and other spaceships in an Asteroids-like simulated space environment. A simple physics engine is implemented to run this simulation. You can also play the game yourself by ticking the "Player" checkbox in the settings panel. Your ship will spawn at the start of the next generation, and can be controlled with the arrow keys. 
+Robots piloting spaceships must learn to dodge asteroids and other spaceships in an Asteroids-like simulated space environment. A simple physics engine is implemented to run this simulation. You can also play the game yourself by using the "Toggle Player" button in the UI. Your ship will spawn at the start of the next generation, and can be controlled with the arrow keys. 
 
 Robots are given spaceships which they can control with the same method as the player. During a game tick, the robot must choose whether to send a forward, backward, left or right input. They can also choose to press multiple inputs simultaneously. A generation lasts for a predetermined amount of game ticks, after which the robots will reproduce to evolve. See the evolution section for more details on this.
 
 The robots can sense the world around them through a series of 7 sensors, divided into: 5 sensors that allow them to see the distance to the closest object in 5 directions (raycasts directed foward, left, right, forward-left, and forward-right), one sensor that tells it it's own speed, and one sensor that tells it how aligned its facing direction is with its movement direction (so that it can know if it's moving forward or drifting sideways).
 
-By default, robots are implemented as single [Perceptrons](https://en.wikipedia.org/wiki/Perceptron). A multilayer perceptron (one hidden tanh layer) can be enabled in the settings panel. Each robot has a set of 32 genes; The first 28 serve as weights for the values obtained from the sensors, and the last 4 serve as thresholds for output activation. 
+Currently, robots are implemeted as single [Perceptrons](https://en.wikipedia.org/wiki/Perceptron). Each robot has a set of 32 genes; The first 28 serve as weights for the values obtained from the sensors, and the last 4 serve as thresholds for output activation. 
 
 During each game tick, each robot makes the choice of pressing or not an input by taking the values measured from the 7 sensors, multiplying them by the value in the corresponding weight gene, adding them together, and comparing this result against the value in the corresponding threshold gene. If the threshold is crossed, they will press that input, otherwise, they will not.
 
@@ -44,9 +44,9 @@ After this is done, the new generation will have been built, populated by one cl
 The idea is that robots with higher scores will get to reproduce more often, thus propagating their genes, while random mutations allow them to randomly explore new stategies. Over time, the average score of the population should increase, which can be seen in the fitness graph shown in the program. As more generations pass, the robots should get increasingly better at dodging obstacles on their own. 
 
 ## TO-DO list
-- [x] Improve GUI for choosing parameters/settings during runtime
-- [x] Better documentation (see [DOCUMENTACAO.md](DOCUMENTACAO.md), pt-BR)
-- [x] Better logging of evolution data (`src/logs/run_*/generations.csv`)
-- [x] More advanced neural networks to evolve (optional MLP with a hidden layer)
-- [x] More advanced/optimized physics (flat spatial grid, batched multithreading)
-- [ ] Dynamic selective pressure
+- Improve GUI for choosing parameters/settings during runtime
+- Better documentation
+- Better logging of evolution data
+- More advanced neural networks to evolve
+- More advanced/optimized physics
+- Dynamic selective pressure
