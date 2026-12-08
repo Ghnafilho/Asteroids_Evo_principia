@@ -5,6 +5,10 @@ The goal of this project is to create an Asteroids-like game using a simplified 
 
 This project is ongoing and in development.
 
+## SparkRobots
+A versão integrada (modos Explore, Speed, Corners e Own goal, save por modo e sandbox) está em [`SparkRobots/`](SparkRobots/README.md).
+As melhorias propostas na revisão do código estão em [Mudanças.md](SparkRobots/Mudan%C3%A7as.md).
+
 ## How to run
 **To compile and run on Windows:** Install either [w64devkit](https://github.com/skeeto/w64devkit), [Windows Terminal](https://github.com/microsoft/terminal) or a similar tool. Navigate to the /src directory, and use ``'make run'``. (If using Windows Terminal, make sure to have OpenGL installed)
 
