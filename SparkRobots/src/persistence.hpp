@@ -34,7 +34,12 @@ std::string save_path(FitnessMode m);                 // saves/population_<modo>
 bool save_population(const std::string& path, const SaveData& d);
 // false se o arquivo não existe, está corrompido ou é de outro modo/topologia
 bool load_population(const std::string& path, SaveData& d, std::string& error);
-SaveInfo read_save_info(const std::string& path);
+SaveInfo read_save_info(const std::string& path);     // lê só o cabeçalho
+
+// best_genome.txt: "# generation=.. score=.. hidden=H genome_size=N inputs=I mode=m" + genes.
+// false (com 'err') se o arquivo for inválido ou de outro modo; nunca lança exceção.
+bool load_best_genome(const std::string& path, FitnessMode mode, NetLayout& layout,
+                      std::vector<double>& genome, std::string& err);
 
 // genoma do campeão salvo (indivíduo com ROLE_CHAMPION; vazio se não houver)
 std::vector<double> saved_champion(const SaveData& d);

@@ -130,15 +130,10 @@ vector<Individual> Evo::repopulation(int target_size){
     keep(find_champion(pop), ROLE_CHAMPION);
 
     // genocídio periódico das versões originais: só o campeão sobrevive
-    //  RandomPop     (genocidio)  -> resto com genes em U(0,1), como no original
-    //  RandomParents (genocidio1) -> resto filhos (crossover + mutação) de dois pais U(0,1)
+    //  RandomPop     (genocidio)  -> resto com genomas aleatórios (mesma faixa da população inicial)
+    //  RandomParents (genocidio1) -> resto filhos (crossover + mutação) de dois pais aleatórios
     if (params.genocide != GenocideType::None) {
-        const size_t G = pop[0].genes.size();
-        auto random_genes = [G]() {
-            std::vector<double> g(G);
-            for (auto& x : g) x = rand_double(0, 1);
-            return g;
-        };
+        auto random_genes = [this]() { return net_random_genome(params.layout); };
         while ((int)next.size() < target_size) {
             Individual c;
             if (params.genocide == GenocideType::RandomParents) {

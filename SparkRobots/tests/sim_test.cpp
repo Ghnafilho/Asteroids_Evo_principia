@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <climits>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include "config.hpp"
 #include "world.hpp"
 #include "evolution.hpp"
@@ -115,9 +117,9 @@ static void test_genocide() {
         for (auto& ind : next) if (ind.role != ROLE_CHILD) kept++;
         CHECK(kept == 1, "only the champion is kept (%d)", kept);
         if (t == GenocideType::RandomPop) {
-            bool in01 = true;
-            for (size_t i = 1; i < next.size(); i++) for (double x : next[i].genes) in01 &= (x >= 0 && x <= 1);
-            CHECK(in01, "genocidio(): genes in U(0,1)");
+            bool inRange = true, neg = false;
+            for (size_t i = 1; i < next.size(); i++) for (double x : next[i].genes) { inRange &= (x >= -1 && x <= 1); neg |= x < 0; }
+            CHECK(inRange && neg, "genocidio(): genes in the same [-1,1] range as the initial population");
         }
     }
 }
@@ -151,6 +153,27 @@ static void test_persistence() {
     CHECK(r.hist_champ == d.hist_champ && r.genocide_gens == d.genocide_gens, "graph round-trip");
     CHECK(read_save_info(path).generation == 42, "save info");
     CHECK(!std::filesystem::exists(path + ".tmp"), "no temp file left");
+
+    // arquivos estragados não podem derrubar nem alocar memória absurda
+    auto write = [](const std::string& p, const std::string& s) { std::ofstream(p) << s; };
+    write("test_saves/huge.txt", "SPARKROBOTS_SAVE 1\nmode owngoal\ngeneration 1\nhidden 6\ninputs 9\nbot_count 1\nasteroid_count 1\nworld_count 1\ngen_duration 1\ngenocide_interval 0\nstagnation_patience 1\npopulation 99999999999 70\n");
+    CHECK(!load_population("test_saves/huge.txt", r, err), "huge population count rejected");
+    CHECK(!read_save_info("test_saves/huge.txt").exists, "huge save info rejected");
+    write("test_saves/bad_header.txt", "SPARKROBOTS_SAVE 1\nmode owngoal\ngeneration x\n");
+    CHECK(!load_population("test_saves/bad_header.txt", r, err), "bad header rejected");
+
+    // best_genome.txt: um válido, um com 'hidden=' vazio (stoi lançava exceção) e um de outro tamanho
+    NetLayout L = layout_for(FitnessMode::Corners, 0), out;
+    std::vector<double> g(L.genome_size(), 0.5), got;
+    std::ostringstream ok;
+    ok << "# generation=1 score=1 hidden=0 genome_size=" << g.size() << " inputs=9 mode=corners\n";
+    for (double x : g) ok << x << " ";
+    write("test_saves/best_ok.txt", ok.str());
+    CHECK(load_best_genome("test_saves/best_ok.txt", FitnessMode::Corners, out, got, err) && got == g, "valid best_genome: %s", err.c_str());
+    write("test_saves/best_bad.txt", "# generation=1 hidden= inputs=9\n1 2 3\n");
+    CHECK(!load_best_genome("test_saves/best_bad.txt", FitnessMode::Corners, out, got, err), "empty hidden= rejected without throwing");
+    write("test_saves/best_short.txt", "# hidden=0 inputs=9\n1 2 3\n");
+    CHECK(!load_best_genome("test_saves/best_short.txt", FitnessMode::Corners, out, got, err), "wrong genome size rejected");
     std::filesystem::remove_all("test_saves");
 }
 

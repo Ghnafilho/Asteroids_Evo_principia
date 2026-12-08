@@ -71,6 +71,7 @@ struct Sandbox {
     FitnessMode mode = FitnessMode::Exploration;
     Screen return_to = Screen::Training;
     int asteroids = -1;                // último valor aplicado do slider
+    bool saved_paused = false, saved_player = false;   // config do treino, restaurada ao sair do sandbox
 };
 
 static NetLayout layout_for(FitnessMode m, int hidden) {
@@ -259,37 +260,6 @@ static void build_sandbox(Sandbox& sb, const Sim& sim, const UiState& ui) {
     sb.asteroids = ui.sandbox_asteroids;
 }
 
-// best_genome.txt: "# generation=.. score=.. hidden=H genome_size=N inputs=I mode=m" + genes
-static bool load_best_genome(const string& path, FitnessMode mode, NetLayout& layout, vector<double>& genome, string& err) {
-    ifstream f(path);
-    string header;
-    if (!f || !getline(f, header) || header.rfind("#", 0) != 0) { err = "not a best_genome.txt"; return false; }
-    int hidden = -1, size = -1, inputs = 7;   // arquivos antigos (sem inputs=) são de 7 entradas
-    istringstream hs(header);
-    string tok;
-    while (hs >> tok) {
-        auto eq = tok.find('=');
-        if (eq == string::npos) continue;
-        string k = tok.substr(0, eq), v = tok.substr(eq + 1);
-        if (k == "hidden") hidden = stoi(v);
-        else if (k == "genome_size") size = stoi(v);
-        else if (k == "inputs") inputs = stoi(v);
-    }
-    if (inputs != mode_inputs(mode)) {
-        err = TextFormat("genome has %d inputs, this mode needs %d", inputs, mode_inputs(mode));
-        return false;
-    }
-    if (hidden < 0 || hidden > NET_MAX_HIDDEN) { err = "invalid hidden size"; return false; }
-    NetLayout L = layout_for(mode, hidden);
-    vector<double> g;
-    double x;
-    while (f >> x) g.push_back(x);
-    if ((int)g.size() != L.genome_size() || (size >= 0 && size != (int)g.size())) { err = "genome size mismatch"; return false; }
-    layout = L;
-    genome = std::move(g);
-    return true;
-}
-
 int main() {
     rng_seed((uint64_t)time(nullptr));
     SetRandomSeed((unsigned)time(nullptr));
@@ -332,7 +302,13 @@ int main() {
         }
     };
 
+    auto leave_sandbox = [&]() {
+        sim.cfg.paused = sb.saved_paused;
+        sim.cfg.player_active = sb.saved_player;
+    };
+
     auto go_to_menu = [&]() {
+        if (ui.screen == Screen::Sandbox) leave_sandbox();
         autosave(sim, ui);
         sim.universe.clear();
         pool.assign(sim.universe);
@@ -366,6 +342,8 @@ int main() {
         sb.genome = genome;
         sb.layout = layout;
         sb.return_to = back;
+        sb.saved_paused = sim.cfg.paused;
+        sb.saved_player = sim.cfg.player_active;
         ui.sandbox_mode = (int)mode;
         ui.selected_bot = 0;
         build_sandbox(sb, sim, ui);
@@ -464,6 +442,7 @@ int main() {
 
             if (ui.request_back) {
                 ui.request_back = false;
+                leave_sandbox();
                 sb.world.reset();
                 ui.selected_bot = -1;
                 ui.screen = sb.return_to;
@@ -481,8 +460,10 @@ int main() {
 
         if (ui.request_restart) {
             ui.request_restart = false;
-            restart(sim, ui);
-            pool.assign(sim.universe);
+            FitnessMode target = (FitnessMode)ui.pending_fitness;
+            // outro modo que já tem save: continua o save em vez de sobrescrevê-lo com uma execução nova
+            if (target != sim.cfg.fitness && read_save_info(save_path(target)).exists) start_training(target, false);
+            else { restart(sim, ui); pool.assign(sim.universe); }
         }
         if (ui.request_save) {
             ui.request_save = false;

@@ -22,3 +22,6 @@ log*.txt
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Versões de backup
+#Versao_backup/

@@ -9,6 +9,8 @@ using namespace std;
 
 static const char* MAGIC = "SPARKROBOTS_SAVE";
 static const int VERSION = 1;
+// limites contra arquivos estragados: evitam pedir memória absurda em assign/resize
+static const size_t MAX_POP = 100000, MAX_LIST = 10000000;
 
 string save_path(FitnessMode m) {
     return (fs::path("saves") / format("population_{}.txt", fitness_key(m))).string();
@@ -70,7 +72,7 @@ bool save_population(const string& path, const SaveData& d) {
 template<class T>
 static bool read_list(istream& in, const char* name, vector<T>& v) {
     string key; size_t n;
-    if (!(in >> key >> n) || key != name) return false;
+    if (!(in >> key >> n) || key != name || n > MAX_LIST) return false;
     v.resize(n);
     for (auto& x : v) if (!(in >> x)) return false;
     return true;
@@ -82,9 +84,8 @@ static bool read_field(istream& in, const char* name, T& v) {
     return (in >> key >> v) && key == name;
 }
 
-bool load_population(const string& path, SaveData& d, string& error) {
-    ifstream in(path);
-    if (!in) { error = "no save"; return false; }
+// lê o cabeçalho até a linha "population"; deixa o stream no início dos indivíduos
+static bool read_header(istream& in, SaveData& d, size_t& P, string& error) {
     string magic, mode;
     int version = 0;
     if (!(in >> magic >> version) || magic != MAGIC || version != VERSION) { error = "unknown save format"; return false; }
@@ -109,37 +110,93 @@ bool load_population(const string& path, SaveData& d, string& error) {
         error = "save topology does not match its mode"; return false;
     }
 
-    string key; size_t P = 0, G = 0;
+    string key; size_t G = 0;
     if (!(in >> key >> P >> G) || key != "population" || (int)G != d.layout.genome_size()) {
         error = "save genome size does not match the network"; return false;
     }
+    if (P > MAX_POP) { error = "corrupted save"; return false; }
+    return true;
+}
+
+static bool load_population_impl(const string& path, SaveData& d, string& error) {
+    ifstream in(path);
+    if (!in) { error = "no save"; return false; }
+    size_t P = 0;
+    if (!read_header(in, d, P, error)) return false;
+    const size_t G = d.layout.genome_size();
+    string key;
     d.pop.assign(P, Individual{});
     for (auto& ind : d.pop) {
         int fd; size_t nh;
-        if (!(in >> ind.role >> fd >> nh)) { error = "corrupted save"; return false; }
+        if (!(in >> ind.role >> fd >> nh) || nh > MAX_LIST) { error = "corrupted save"; return false; }
         ind.first_dropped = fd != 0;
         ind.history.resize(nh);
         for (auto& h : ind.history) if (!(in >> h)) { error = "corrupted save"; return false; }
         ind.genes.resize(G);
         for (auto& g : ind.genes) if (!(in >> g)) { error = "corrupted save"; return false; }
     }
-    ok = read_list(in, "hist_avg", d.hist_avg) && read_list(in, "hist_best", d.hist_best)
+    bool ok = read_list(in, "hist_avg", d.hist_avg) && read_list(in, "hist_best", d.hist_best)
       && read_list(in, "hist_champ", d.hist_champ) && read_list(in, "cataclysm_gens", d.cataclysm_gens)
       && read_list(in, "genocide_gens", d.genocide_gens);
     if (!ok || !(in >> key) || key != "end") { error = "corrupted save"; return false; }
     return true;
 }
 
+bool load_population(const string& path, SaveData& d, string& error) {
+    try { return load_population_impl(path, d, error); }
+    catch (...) { error = "corrupted save"; return false; }
+}
+
 SaveInfo read_save_info(const string& path) {
     SaveInfo info;
     SaveData d;
     string err;
-    if (!load_population(path, d, err)) return info;
+    size_t P = 0;
+    ifstream in(path);
+    // só o cabeçalho: não precisa ler genes nem históricos
+    if (!in) return info;
+    try { if (!read_header(in, d, P, err)) return info; }
+    catch (...) { return info; }
     info.exists = true;
     info.generation = d.generation;
-    info.bot_count = (int)d.pop.size();
+    info.bot_count = (int)P;
     info.genome_size = d.layout.genome_size();
     return info;
+}
+
+static bool load_best_genome_impl(const string& path, FitnessMode mode, NetLayout& layout, vector<double>& genome, string& err) {
+    ifstream f(path);
+    string header;
+    if (!f || !getline(f, header) || header.rfind("#", 0) != 0) { err = "not a best_genome.txt"; return false; }
+    int hidden = -1, size = -1, inputs = 7;   // arquivos antigos (sem inputs=) são de 7 entradas
+    istringstream hs(header);
+    string tok;
+    while (hs >> tok) {
+        auto eq = tok.find('=');
+        if (eq == string::npos) continue;
+        string k = tok.substr(0, eq), v = tok.substr(eq + 1);
+        if (k == "hidden") hidden = stoi(v);
+        else if (k == "genome_size") size = stoi(v);
+        else if (k == "inputs") inputs = stoi(v);
+    }
+    if (inputs != mode_inputs(mode)) {
+        err = format("genome has {} inputs, this mode needs {}", inputs, mode_inputs(mode));
+        return false;
+    }
+    if (hidden < 0 || hidden > NET_MAX_HIDDEN) { err = "invalid hidden size"; return false; }
+    NetLayout L{ hidden, mode_inputs(mode), mode_rot_threshold(mode) };
+    vector<double> g;
+    double x;
+    while (f >> x && g.size() <= (size_t)L.genome_size()) g.push_back(x);
+    if ((int)g.size() != L.genome_size() || (size >= 0 && size != (int)g.size())) { err = "genome size mismatch"; return false; }
+    layout = L;
+    genome = std::move(g);
+    return true;
+}
+
+bool load_best_genome(const string& path, FitnessMode mode, NetLayout& layout, vector<double>& genome, string& err) {
+    try { return load_best_genome_impl(path, mode, layout, genome, err); }
+    catch (...) { err = "invalid file"; return false; }
 }
 
 vector<double> saved_champion(const SaveData& d) {
